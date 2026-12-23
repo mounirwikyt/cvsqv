@@ -1,2 +1,3 @@
-# cvsqv
-appli de sport
+# CVSQV
+
+Carnet d'entraînement installable sur téléphone. Les données restent dans le téléphone.

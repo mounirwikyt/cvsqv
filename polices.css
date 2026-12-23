@@ -1,0 +1,4 @@
+@font-face{font-family:"Bricolage Grotesque";font-weight:200 800;font-display:swap;src:url(polices/bricolage.woff2) format("woff2")}
+@font-face{font-family:"Bricolage Grotesque";font-weight:200 800;font-display:swap;src:url(polices/bricolage-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F}
+@font-face{font-family:Roboto;font-weight:100 900;font-display:swap;src:url(polices/roboto.woff2) format("woff2")}
+@font-face{font-family:Roboto;font-weight:100 900;font-display:swap;src:url(polices/roboto-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F}
