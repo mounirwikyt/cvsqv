@@ -1,5 +1,5 @@
 // Hors ligne : on sert la dernière version connue. En ligne : on prend la nouvelle, avec 3 s d'attente au plus.
-const V='cvsqv-0dc86e5531',FIXES=['polices/bricolage.woff2','polices/bricolage-ext.woff2','polices/roboto.woff2','polices/roboto-ext.woff2','icone-192.png','icone-512.png','icone-masque.png'];
+const V='cvsqv-2389077fb9',FIXES=['polices/bricolage.woff2','polices/bricolage-ext.woff2','polices/roboto.woff2','polices/roboto-ext.woff2','icone-192.png','icone-512.png','icone-masque.png'];
 const TOUT=['./','index.html','app.css','polices.css','app.js','local.js','manifest.webmanifest',...FIXES];
 addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(TOUT.map(u=>new Request(u,{cache:'reload'})))).then(()=>skipWaiting()))});
 addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>clients.claim()))});
