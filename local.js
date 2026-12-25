@@ -29,5 +29,16 @@ window.CVSQV={
     for(const c of COLS)await dire(c);return{exos:Object.keys(o.exos).length,seances:Object.keys(o.seances||{}).length}}
 };
 function telecharger(f,nom){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=nom;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
-if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if('serviceWorker'in navigator){
+  const sw=navigator.serviceWorker,ici=document.querySelector('meta[name=version]')?.content;let dire2;
+  addEventListener('load',()=>sw.register('sw.js',{updateViaCache:'none'}).catch(()=>{}));
+  // à chaque retour dans l'app : y a-t-il une version plus récente que celle affichée ?
+  const voir=async()=>{try{const r=await sw.getRegistration();await r?.update()}catch{}};
+  let vu=Date.now();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-vu>6e4){vu=Date.now();voir()}});
+  sw.addEventListener('message',e=>{if(e.data?.version&&ici&&e.data.version!==ici)dire2?.()});
+  CVSQV.nouvelle=f=>{dire2=()=>{dire2=null;f()}};
+  // fin de repos : le service worker prévient si l'app n'est pas à l'écran
+  CVSQV.repos=f=>{if(self.Notification?.permission==='granted')sw.ready.then(r=>r.active?.postMessage({repos:f})).catch(()=>{})};
+  CVSQV.autoriser=()=>{if(self.Notification?.permission==='default')Notification.requestPermission().catch(()=>{})};
+}
 }

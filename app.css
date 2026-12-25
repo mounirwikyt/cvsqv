@@ -178,3 +178,5 @@ dialog .ch{min-height:32px;height:32px;padding:0 11px;font-size:13px}dialog .li 
 .qs{display:flex;gap:6px}.qs input{flex:1;min-width:0}#vue .qs #q{width:auto}.qs select{flex:none;width:142px;min-height:40px;height:40px;padding:0 24px 0 10px;font-size:13px;font-weight:500;text-overflow:ellipsis}
 .svg{display:grid;gap:8px;margin-top:8px;padding-top:16px;border-top:1px solid var(--n3)}.rap{text-align:center}.rap .bt{padding:4px;min-height:36px;font-size:14px}
 #vue .hero .bt:not(.l){min-height:40px;font-size:14px;padding-block:8px}
+#toast button{margin-left:14px;padding:4px 0;color:var(--o);font-weight:700;text-decoration:underline;text-underline-offset:3px;position:relative;white-space:nowrap}#toast button::after{content:"";position:absolute;inset:-10px}#toast.v:has(button){pointer-events:auto;display:flex;align-items:center;justify-content:space-between}#toast:not(.v) button{visibility:hidden}
+#barre b{min-width:58px}#barre{gap:8px}#barre>span{margin-right:4px}#barre button,#barre a{padding-inline:9px;font-size:14px}

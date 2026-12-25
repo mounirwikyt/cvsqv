@@ -83,12 +83,17 @@ function dRempl(id,salle,exclus,titre,f){choisi=f;choixSalle=salle;const x=rempl
 // reps visées sans consigne du programme : celles choisies sur l'exo, sinon celles de la toute première perf (stable dans le temps)
 function objectif(id,salle){const e=D.exos[id];if(e.obj)return e.obj;const l=perfs(id).filter(p=>p.r&&(p.s||'')===(partout(id)?'':salle)),a=(l.length?l:perfs(id).filter(p=>p.r&&!p.s)).slice().sort((x,y)=>(x.d||'9').localeCompare(y.d||'9')||(y.kg||0)-(x.kg||0))[0];return a?Math.min(15,Math.max(1,Math.floor(a.r))):0}
 const relance=(id,salle)=>{const e=D.exos[id],ici=x=>partout(id)||(x.salle||'')===(salle||'');return e?.rel&&(partout(id)||e.rel.s===salle)&&!Object.values(D.seances).some(x=>ici(x)&&x.d>=e.rel.d&&x.t>(e.rel.t||0)&&x.items?.some(i=>i.e===id))?{kg:e.rel.kg,r:e.rel.r}:null};
-// cases d'une séance : ce qui a été écrit la fois d'avant, rien d'autre
-function propo(id,salle,n,it){const r=relance(id,salle);if(r)return r;const l=derniere(id,salle);if(l){const x=l[Math.min(n,l.length-1)];return{kg:sansKg(id)?0:x.kg,r:x.r}}
+// cases d'une séance : ce qui a été écrit la fois d'avant ; sans fois d'avant, ou si la charge du jour est autre, la série qu'on vient de faire
+function propo(id,salle,n,it){const r=relance(id,salle),l=r?null:derniere(id,salle),v=n>0&&it.sets[n-1];
+  if(v?.ok){const p={kg:sansKg(id)?0:lu(v.kg)||0,r:lu(v.r)||0},av=r||l&&l[Math.min(n-1,l.length-1)];if(!av||!sansKg(id)&&(av.kg||0)!==p.kg)return p}
+  if(r)return r;if(l){const x=l[Math.min(n,l.length-1)];return{kg:sansKg(id)?0:x.kg,r:x.r}}
   const m=estMin(id)&&/^\s*(\d+)/.exec(it.tr||'');return m?{kg:0,r:+m[1]}:null}
 
 // ---------- stockage ----------
-let tt;function toast(m){const t=$('#toast');t.textContent=m;try{t.popover='manual';if(t.matches(':popover-open'))t.hidePopover();t.showPopover()}catch{}t.classList.add('v');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('v'),3200)}
+let tt;function toast(m,b,f,ms=8000){const t=$('#toast');t.textContent=m;
+  if(b){const x=document.createElement('button');x.type='button';x.textContent=b;x.onclick=()=>{t.classList.remove('v');f()};t.append(x)}try{t.popover='manual';if(t.matches(':popover-open'))t.hidePopover();t.showPopover()}catch{}t.classList.add('v');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('v'),b?ms:3200)}
+// après une suppression : « Annuler » remet les fiches telles qu'elles étaient
+const annulable=(m,l)=>{const c=l.map(([a,b,d])=>[a,b,copie(d)]);toast(m,'Annuler',async()=>{for(const[a,b,d]of c)if(!await ecrire(a,b,d))return;dessiner();toast('C’est remis')})};
 async function ecrire(col,id,data){
   if(!db){toast('Stockage indisponible pour le moment, réessaie');return false}
   try{const r=db.doc(col+'/'+id);data?await r.set(data):await r.delete();
@@ -209,7 +214,6 @@ function vAccueil(){
   const fa=seriesSemaine(),pr={};if(pv?.sem)for(const s of pv.sem)for(const k of [s.ka,s.kp])if(k>=0)for(const it of pv.p.j[k].i){const g=D.exos[it.e]?.g;pr[g]=(pr[g]||0)+nbSeries(it,pv.id,k)}
   const mu=GROUPES.slice(0,6),mx=Math.max(1,...mu.map(g=>fa[g]||0));
   H+=`<section><h2>Séries par muscle cette semaine</h2>${muscles(mu.map(g=>[g,fa[g]||0,pr[g]||0]),mx)}</section>`;
-  if(CV&&Object.keys(D.seances).length&&(!CV.derniere()||CV.derniere()<jours(-14)))H+=`<section class="rap"><p class="mut pe">${CV.derniere()?'Dernière sauvegarde le '+ct(CV.derniere())+'.':'Tes données ne sont pas encore sauvegardées.'} <button class="bt l" data-a="sauver">Sauvegarder</button></p></section>`;
   vue.innerHTML=H;
 }
 const muscles=(a,mx)=>`<div class="mus">${a.map(([g,f,p])=>`<div><span>${h(g)}</span><span class="ba"><i style="width:${a.some(x=>x[2])?100:0}%"></i><b style="width:${p?Math.min(100,f/p*100):f/mx*100}%"></b></span><span><strong>${f}</strong>${p?` <span class="mut">sur ${p}</span>`:''}</span></div>`).join('')}</div>`;
@@ -395,7 +399,7 @@ function lancer(prog,k,type=''){
   const p=D.programmes[prog],j=p?.j[k],cond=famille({n:j?.n||type})==='Conditionning'; // le conditionning se fait partout
   const go=salle=>{
   S={prog:p?prog:'',k:k||0,n:j?j.n.split(' · ')[0]:type||'Séance libre',...(cond?{sansSalle:1}:{}),salle,t:Date.now(),notes:j?.notes||'',note:'',items:(j?.i||[]).map(it=>({e:it.e,l:it.l,c:cibleT(it),pc:it.c,tr:it.r,sets:nv(nbSeries(it,prog,k))}))};
-  garder('cvsqv-seance',S);location.hash='seance'};
+  garder('cvsqv-seance',S);location.hash='seance';CV?.autoriser?.()};
   cond?go(''):dSalle('Où est la séance ?',j?.i||[],go);
 }
 const nv=n=>Array.from({length:Math.min(n,12)},()=>({kg:'',r:'',ok:false}));
@@ -449,14 +453,19 @@ function valider(x,n){
   if(plie){const q=groupes().find(y=>y[0]>g[0]&&!fini(y)&&!absent(S.items[y[0]])),z=q&&vue.querySelector(`[data-g="${q[0]}"]`);z?.scrollIntoView({block:'start',behavior:'smooth'})}
 }
 let ac;function son(){try{ac??=new AudioContext;ac.resume()}catch{}}
-function bip(){try{for(const t of[0,.25,.5]){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g).connect(ac.destination);o.start(ac.currentTime+t);o.stop(ac.currentTime+t+.14)}}catch{}try{navigator.vibrate?.([200,100,200])}catch{}}
+// le bip est posé d'avance sur l'horloge audio : il part même si la page tourne au ralenti
+let bips=[],bipA=0,reposPour=0;
+const couper=()=>{bips.forEach(o=>{try{o.stop()}catch{}});bips=[]};
+function sonner(d){couper();if(!ac)return;try{const t0=ac.currentTime+Math.max(0,d);bipA=t0;for(const t of[0,.25,.5]){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g).connect(ac.destination);o.start(t0+t);o.stop(t0+t+.14);bips.push(o)}}catch{}}
+function programmer(){const f=S?.repos||0;if(f===reposPour)return;reposPour=f;const d=(f-Date.now())/1000;d>0?sonner(d):couper();CV?.repos?.(d>0?f:0)}
+function bip(){if(ac&&(ac.state!=='running'||bipA-ac.currentTime>.5)){son();sonner(0)}try{navigator.vibrate?.([200,100,200])}catch{}}
 const mmss=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const chrono=s=>(s>=3600?Math.floor(s/3600)+':':'')+[Math.floor(s/60)%60,s%60].map(x=>String(x).padStart(2,'0')).join(':');
-function barre(){const b=$('#barre');if(!S){b.hidden=true;return}
+function barre(){programmer();const b=$('#barre');if(!S){b.hidden=true;return}
   if(S.repos>Date.now()){b.hidden=false;b.innerHTML='<span>Repos</span><b></b><button data-a="r-m">−15 s</button><button data-a="r-p">+15 s</button>'+(route()==='seance'?'<button data-a="r-x">Passer</button>':'<a href="#seance">Reprendre</a>')}
   else if(route()!=='seance'){b.hidden=false;b.innerHTML=`<span><strong>${h(S.n)}</strong> ${vieille()?'du '+fd(iso(new Date(S.t)),{day:'numeric',month:'short'})+', pas terminée':'en cours'}</span><a href="#seance">${vieille()?'Voir':'Reprendre'}</a>`}else b.hidden=true;tic()}
 function tic(){if(!S)return;const d=$('#duree');if(d)d.textContent=vieille()?'Pas terminée':chrono(Math.max(0,Math.floor((Date.now()-S.t)/1000)));
-  if(S.repos){const r=Math.ceil((S.repos-Date.now())/1000);if(r<=0){S.repos=0;garder('cvsqv-seance',S);bip();toast('Repos fini, c’est reparti');barre()}else{const b=$('#barre b');if(b)b.textContent=mmss(r)}}}
+  if(S.repos){const r=Math.ceil((S.repos-Date.now())/1000);if(r<=0){S.repos=0;reposPour=0;garder('cvsqv-seance',S);bip();toast('Repos fini, c’est reparti');barre()}else{const b=$('#barre b');if(b)b.textContent=mmss(r)}}}
 setInterval(tic,500);
 // écran allumé tant que la page de séance est ouverte ; le téléphone peut refuser, on le dit une fois
 let veille=null,veilleNon=false,veilleDem=false;
@@ -468,13 +477,14 @@ async function eveil(){const veut=!!S&&!vieille()&&route()==='seance'&&document.
   veilleDem=false}
 setInterval(eveil,1000);document.addEventListener('visibilitychange',eveil);
 // l'app rouverte le lendemain se remet sur le bon jour
+CV?.nouvelle?.(function dit(){edit||dlg.open||S?.repos?setTimeout(dit,15000):toast('Nouvelle version de l’app','Mettre à jour',()=>location.reload(),30000)});
 let jourVu=iso();setInterval(()=>{if(jourVu===iso())return;jourVu=iso();mois='';if(!edit&&!dlg.open&&route()!=='seance')dessiner()},5000);
 async function finir(){
   const items=S.items.map(i=>({e:i.e,sets:i.sets.filter(s=>s.ok).map(s=>({kg:sansKg(i.e)?0:lu(s.kg)||0,r:lu(s.r)||0}))})).filter(i=>i.sets.length);
   if(!items.length&&!S.sansSalle)return toast('Valide au moins une série avant de terminer');
   const pr=S.items.flatMap(i=>i.sets).filter(s=>s.ok&&s.pr).length;S.id??=uid();garder('cvsqv-seance',S);
   if(await ecrire('seances',S.id,{n:S.n,prog:S.prog,k:S.k,salle:S.salle,...(S.sansSalle?{sansSalle:1}:{}),d:iso(new Date(S.t)),t:S.t,dur:Math.max(1,Math.round(((vieille()&&S.fin||Date.now())-S.t)/60000)),items,note:S.note||''})){
-    const t0=S.t;S=null;garder('cvsqv-seance',null);dlg.close();voir(iso(new Date(t0)));location.hash='bilan';toast(pr?`Séance enregistrée, ${pr} record${pr>1?'s':''} battu${pr>1?'s':''}`:'Séance enregistrée')}
+    const t0=S.t;S=null;garder('cvsqv-seance',null);dlg.close();voir(iso(new Date(t0)));location.hash='bilan';const m=pr?`Séance enregistrée, ${pr} record${pr>1?'s':''} battu${pr>1?'s':''}`:'Séance enregistrée';CV?toast(m,'Sauvegarder',sauver,12000):toast(m)}
 }
 // ---------- dialogues ----------
 let surOK=null;
@@ -495,10 +505,10 @@ function dExo(id,apres){const e=D.exos[id]||{n:'',g:filtre.g||'Pecs',t:'kg',m:'t
 function dSuppr(id){const e=D.exos[id];if(!e)return;const ou=Object.entries(D.programmes).filter(([,p])=>p.j.some(j=>j.i.some(i=>i.e===id))),n=(e.p||[]).length,se=Object.values(D.seances).filter(x=>x.items?.some(i=>i.e===id)).length;
   if(S?.items.some(i=>i.e===id))return toast('Cet exo est dans ta séance en cours, retire-le d’abord');
   const l=Object.keys(D.exos).filter(i=>i!==id).sort((a,b)=>(D.exos[b].g===e.g)-(D.exos[a].g===e.g)||nomE(a).localeCompare(nomE(b),'fr'));
-  ouvrir(`<h2>Supprimer ${h(e.n)} ?</h2><p>${n?`${n} perf${n>1?'s':''} notée${n>1?'s':''} à la main ${n>1?'disparaissent':'disparaît'} avec lui. `:''}${se?`Il apparaît dans ${se} séance${se>1?'s':''} de ton suivi, où il s’affichera comme supprimé. `:''}C’est définitif.</p>${ou.length?`<label>Utilisé dans ${h(ou.map(([,p])=>p.n).join(', '))}. Le remplacer par<select name="par"><option value="">Rien, le retirer</option>${l.map(i=>`<option value="${h(i)}">${h(nomE(i))}</option>`).join('')}</select></label>`:''}${pied('Supprimer')}`,async f=>{
-    const par=f.get('par')||'';
+  ouvrir(`<h2>Supprimer ${h(e.n)} ?</h2><p>${n?`${n} perf${n>1?'s':''} notée${n>1?'s':''} à la main ${n>1?'disparaissent':'disparaît'} avec lui. `:''}${se?`Il apparaît dans ${se} séance${se>1?'s':''} de ton suivi, où il s’affichera comme supprimé. `:''}</p>${ou.length?`<label>Utilisé dans ${h(ou.map(([,p])=>p.n).join(', '))}. Le remplacer par<select name="par"><option value="">Rien, le retirer</option>${l.map(i=>`<option value="${h(i)}">${h(nomE(i))}</option>`).join('')}</select></label>`:''}${pied('Supprimer')}`,async f=>{
+    const par=f.get('par')||'',av=[['exos',id,copie(e)],...ou.map(([i,p])=>['programmes',i,copie(p)])];
     for(const[pid,p]of ou){const q=copie(p);for(const j of q.j)for(let x=j.i.length-1;x>=0;x--)if(j.i[x].e===id){if(par)Object.assign(j.i[x],{e:par,sa:''});else{if(!j.i[x].l&&j.i[x+1])j.i[x+1].l='';j.i.splice(x,1)}}if(!await ecrire('programmes',pid,q))return}
-    if(await ecrire('exos',id,null)){dlg.close();location.hash='exos';toast(e.n+' supprimé')}})}
+    if(await ecrire('exos',id,null)){dlg.close();location.hash='exos';annulable(e.n+' supprimé',av)}})}
 function dDebut(id,activer){const c=R().debut?.[id];ouvrir(`<h2>Début du programme</h2><p>L’app compte les semaines à partir du lundi de cette date et change de bloc toute seule.</p><label>Date de début<input type="date" name="d" required value="${h(c||iso(lundi(new Date)))}"></label>${pied()}`,async f=>{
   const d=f.get('d');if(!d)return;const r=R();if(await ecrire('reglages','moi',{...r,prog:activer?id:r.prog,...(activer?{depuis:iso()}:{}),debut:{...r.debut,[id]:d}})){dlg.close();toast('Date enregistrée');dessiner()}})}
 function dPoids(a){const o=D.poids[a?.i];ouvrir(`<h2>${o?'Modifier la pesée':'Mon poids'}</h2><div class="f2"><label>Poids (kg)<input name="kg" inputmode="decimal" required autofocus value="${o?nb(o.kg):''}"></label><label>Date<input type="date" name="d" required max="${iso()}" value="${o?h(o.d):iso()}"></label></div>${pied()}`,async f=>{const kg=lu(f.get('kg'));if(!kg||kg<25||kg>300)return toast('Mets un poids valide');const d=f.get('d');if(o&&d!==o.d&&D.poids[d])return toast('Tu as déjà une pesée ce jour-là');if(await ecrire('poids',d,{d,kg})&&(!o||d===o.d||await ecrire('poids',o.d,null))){dlg.close();dessiner();toast(o?'Pesée modifiée':'Poids noté')}})}
@@ -523,9 +533,9 @@ const A={
   deplier:d=>{const o=!ouvertes.has(d.v);ouvertes[o?'add':'delete'](d.v);const b=vue.querySelector(`[data-a=deplier][data-v="${CSS.escape(d.v)}"]`);b.setAttribute('aria-expanded',o);b.closest('.jour').querySelector('[id^=sj]').hidden=!o},
   perf:d=>dPerf(d.e,d.i),'exo-edit':d=>dExo(d.e),
   'exo-suppr':d=>dSuppr(d.e),
-  'perf-suppr':d=>demander('Supprimer cette perf ?','C’est définitif.','Supprimer',async()=>{const x=copie(D.exos[d.e]);x.p=x.p.filter(p=>p.id!==d.i);if(await ecrire('exos',d.e,x))dessiner()}),
+  'perf-suppr':d=>demander('Supprimer cette perf ?','Elle ne comptera plus dans tes records.','Supprimer',async()=>{const o=D.exos[d.e],x=copie(o);x.p=x.p.filter(p=>p.id!==d.i);if(await ecrire('exos',d.e,x)){dlg.close();dessiner();annulable('Perf supprimée',[['exos',d.e,o]])}}),
   activite:dActivite,debut:d=>dDebut(d.p),poids:dPoids,cible:dCible,jour:d=>{jourSel=d.v===jourSel?'':d.v;vBilan()},xm:d=>{pfOuv=!pfOuv;vExo(d.e)},pm:()=>{pdOuv=!pdOuv;vPoids()},sm:()=>{smOuv=!smOuv;vBilan()},mois:d=>{if(d.v<=iso().slice(0,7)){mois=d.v;jourSel='';if(d.m)annee=false;vBilan()}},periode:d=>{annee=!!d.v;vBilan()},
-  'poids-suppr':d=>demander('Supprimer cette pesée ?',fd(d.i),'Supprimer',async()=>{if(await ecrire('poids',d.i,null))dessiner()}),
+  'poids-suppr':d=>demander('Supprimer cette pesée ?',fd(d.i),'Supprimer',async()=>{const o=D.poids[d.i];if(await ecrire('poids',d.i,null)){dlg.close();dessiner();annulable('Pesée supprimée',[['poids',d.i,o]])}}),
   activer:async d=>{if(aBlocs(D.programmes[d.p])&&!R().debut?.[d.p])return dDebut(d.p,1);if(await ecrire('reglages','moi',{...R(),prog:d.p,depuis:iso()})){toast('Programme suivi');dessiner()}},
   editer:d=>{edit={id:d.p,p:copie(D.programmes[d.p])};edit.p.j.forEach(j=>j.av=j.n);vEdit();scrollTo(0,0)},
   dupliquer:async d=>{const p=copie(D.programmes[d.p]),i=uid();p.n+=' (copie)';p.o=9;if(await ecrire('programmes',i,p)){location.hash='prog-'+i}},
@@ -541,9 +551,9 @@ const A={
     edit.p.j.forEach(j=>{delete j.av;if(j.i[0])j.i[0].l=''});if(await ecrire('programmes',edit.id,edit.p)){edit=null;dessiner();scrollTo(0,0);toast('Programme enregistré')}},
   'e-x':()=>JSON.stringify(edit.p)===edit.av?A['e-non']():demander('Quitter sans enregistrer ?','Tes changements sur ce programme seront perdus.','Quitter',()=>A['e-non']()),
   'e-non':()=>{const n=edit.neuf;edit=null;if(n)location.hash='programmes';else dessiner()},
-  'e-suppr':()=>demander('Supprimer ce programme ?','Tes records et tes séances restent. Le programme disparaît définitivement.','Supprimer',async()=>{if(await ecrire('programmes',edit.id,null)){edit=null;location.hash='programmes'}}),
+  'e-suppr':()=>demander('Supprimer ce programme ?','Tes records et tes séances restent.','Supprimer',async()=>{const i=edit.id,o=D.programmes[i];if(await ecrire('programmes',i,null)){edit=null;dlg.close();location.hash='programmes';if(o)annulable(o.n+' supprimé',[['programmes',i,o]])}}),
   'c-ok':d=>{dlg.close();choisi(d.e)},'c-new':()=>{const f=choisi;dExo('',f)},
-  's-suppr':d=>demander('Supprimer cette séance ?','Ses séries ne compteront plus dans tes records.','Supprimer',async()=>{if(await ecrire('seances',d.i,null))dessiner()}),
+  's-suppr':d=>demander('Supprimer cette séance ?','Ses séries ne compteront plus dans tes records.','Supprimer',async()=>{const o=D.seances[d.i];if(await ecrire('seances',d.i,null)){dlg.close();dessiner();annulable(o.n+' : séance supprimée',[['seances',d.i,o]])}}),
   's-salle':d=>{S.salle=d.v;S.items.forEach(i=>i.sets.forEach(s=>{if(s.ok){const rf=reference(i.e,d.v);s.pr=!!rf&&mieux({kg:lu(s.kg)||0,r:lu(s.r)||0},rf,D.exos[i.e]?.t)}}));sv()},
   's-rempl':d=>dRempl(S.items[d.x].e,S.salle,S.items.map(i=>i.e),'Remplacer '+nomE(S.items[d.x].e),e=>remplacer(+d.x,e)),
   's-prend':d=>remplacer(+d.x,d.e),
@@ -561,11 +571,11 @@ const A={
   's-add':()=>dChoix(e=>{S.items.push({e,l:'',c:'',pc:'',sets:nv(3)});sv()},S.salle),
   's-fin':()=>{const t=S.items.filter(i=>!absent(i)).flatMap(i=>i.sets),r=t.filter(x=>!x.ok).length,n=t.filter(x=>!x.ok&&(x.kg!==''||x.r!=='')).length,p=n>1?'s':'';if(!r||!t.some(x=>x.ok))return finir();
     demander('Terminer la séance ?',n?`${n} série${p} remplie${p} mais pas cochée${p} : ${n>1?'elles ne seront pas enregistrées':'elle ne sera pas enregistrée'}.`:`Il reste ${r} série${r>1?'s':''} à faire. Seules celles que tu as cochées sont enregistrées.`,'Terminer',finir)},
-  's-notes':()=>{notOuv=!notOuv;vSeance()},'s-abandon':()=>demander('Abandonner la séance ?','Les séries saisies seront perdues.','Abandonner',()=>{S=null;garder('cvsqv-seance',null);location.hash='accueil'}),
+  's-notes':()=>{notOuv=!notOuv;vSeance()},'s-abandon':()=>demander('Abandonner la séance ?','Les séries saisies seront perdues.','Abandonner',()=>{const o=copie(S);S=null;garder('cvsqv-seance',null);dlg.close();location.hash='accueil';toast('Séance abandonnée','Annuler',()=>{if(S)return;S=o;S.repos=0;garder('cvsqv-seance',S);location.hash='seance'})}),
   'r-m':()=>{S.repos-=15000;sr()},'r-p':()=>{S.repos+=15000;sr()},'r-x':()=>{S.repos=0;sr()}
 };
 const sv=()=>{garder('cvsqv-seance',S);vSeance()},sr=()=>{garder('cvsqv-seance',S);barre()};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&A[b.dataset.a]){e.preventDefault();A[b.dataset.a](b.dataset)}});
+document.addEventListener('click',e=>{if(S?.repos>Date.now()&&!ac){son();reposPour=0;programmer()}const b=e.target.closest('[data-a]');if(b&&A[b.dataset.a]){e.preventDefault();A[b.dataset.a](b.dataset)}});
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
   if(t.id==='q'){filtre.q=t.value;liste()}else if(t.id==='smf'){smType=t.value;smOuv=true;vBilan()}else if(t.id==='fs'){filtre.s=t.value;liste()}else if(t.id==='cq')lc();
   else if(t.id==='s-note'){S.note=t.value;garder('cvsqv-seance',S)}
