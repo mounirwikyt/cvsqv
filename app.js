@@ -87,7 +87,7 @@ const relance=(id,salle)=>{const e=D.exos[id],ici=x=>partout(id)||(x.salle||'')=
 function propo(id,salle,n,it){const r=relance(id,salle),l=r?null:derniere(id,salle),v=n>0&&it.sets[n-1];
   if(v?.ok){const p={kg:sansKg(id)?0:lu(v.kg)||0,r:lu(v.r)||0},av=r||l&&l[Math.min(n-1,l.length-1)];if(!av||!sansKg(id)&&(av.kg||0)!==p.kg)return p}
   if(r)return r;if(l){const x=l[Math.min(n,l.length-1)];return{kg:sansKg(id)?0:x.kg,r:x.r}}
-  const m=estMin(id)&&/^\s*(\d+)/.exec(it.tr||'');return m?{kg:0,r:+m[1]}:null}
+  const m=/^\s*(\d+)/.exec(it.tr||''),k=!sansKg(id)&&/(\d+(?:[.,]\d+)?)\s*kg/.exec(it.pc||'');return m||k?{kg:k?lu(k[1]):0,r:m?+m[1]:0}:null} // jamais fait : la cible du programme
 
 // ---------- stockage ----------
 let tt;function toast(m,b,f,ms=8000){const t=$('#toast');t.textContent=m;
@@ -444,10 +444,11 @@ function valider(x,n){
     if(!kg&&!sansKg(it.e)&&String(s.kg).trim()===''&&D.exos[it.e]?.m!=='leste'){toast('Mets le poids, ou 0 si c’est sans charge');garder('cvsqv-seance',S);return vSeance()}
     s.ok=true;S.fin=Date.now();const rf=reference(it.e,S.salle),av=S.items.flatMap(i=>i.e===it.e?i.sets.filter(y=>y!==s&&y.ok):[]).map(y=>({kg:lu(y.kg)||0,r:lu(y.r)||0}));
     s.pr=!!rf&&mieux({kg,r},rf,mn?'min':'')&&av.every(a=>mieux({kg,r},a,mn?'min':''));
-    // dans un enchaînement, le repos ne part qu'une fois le tour complet
+    // en superset, le repos ne part qu'une fois le tour complet
     const reste=g.find(i=>S.items[i].sets[n]&&!S.items[i].sets[n].ok);
-    if(s.pr)toast(`Nouveau record : ${txt({kg,r},mn?'min':'')}`);else if(reste!==undefined)toast('Enchaîne : '+nomE(S.items[reste].e));
-    S.repos=reste===undefined&&g.some(i=>!estMin(S.items[i].e))?Date.now()+reposDe(g)*1000:0;son();
+    const ctr=reste!==undefined&&S.items[reste].l==='contrast'; // lourd puis explosif : 3 min entre les deux
+    if(s.pr)toast(`Nouveau record : ${txt({kg,r},mn?'min':'')}`);else if(reste!==undefined)toast((ctr?'3 min, puis ':'Enchaîne : ')+nomE(S.items[reste].e));
+    S.repos=ctr?Date.now()+18e4:reste===undefined&&g.some(i=>!estMin(S.items[i].e)||D.exos[S.items[i].e]?.repos)?Date.now()+reposDe(g)*1000:0;son();
     if(fini(g)){S.items[g[0]].ouv=false;plie=true}}
   garder('cvsqv-seance',S);vSeance();barre();
   if(plie){const q=groupes().find(y=>y[0]>g[0]&&!fini(y)&&!absent(S.items[y[0]])),z=q&&vue.querySelector(`[data-g="${q[0]}"]`);z?.scrollIntoView({block:'start',behavior:'smooth'})}
