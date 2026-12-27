@@ -197,6 +197,19 @@ const lienLibre=()=>`<div class="w">${actuelle()?'':'<button class="bt l" data-a
 function choix(pv){ // « Run / Foot » : on valide celui qu'on a fait, l'autre s'efface
   const f={Running:faiteAuj('Running'),Foot:faiteAuj('Foot')},un=f.Running||f.Foot;
   return`<div class="hero"><p class="npg">${h(pv.p.n)}</p><p class="jr">${h(new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}))}</p><div class="duo ou">${['Running','Foot'].map(n=>`<div${un&&!f[n]?' class="non"':''}><h2>${n}</h2>${picto(n)}<div class="w act">${un&&!f[n]?'':btFait(n)}</div></div>`).join('')}</div>${lienLibre()}</div>`}
+// ---------- mise à jour de programme livrée avec l'app : un appui l'installe, sans toucher au reste
+const MAJ={"id":"rtb-1","prog":"boxing-2","nom":"Road to bagarre","j":[["Hupper Contrast","",[["chestzer-barre-squat","4","4",[0.9,2.5],"",""],["pompes-claquees","4","5","","contrast",""],["pull-up-biceps","4","5",[1.25,2.5],"",""],["single-arm-db-row","3","8 par bras","","",""],["rotation-press","3","6 par côté","Légère, explosif","",""],["paloff-press","3","10 par côté","","",""]]],["Lower Contrast","",[["box-jump","4","3","","",""],["souleve-de-terre-hexagonale","4","4",[0.915,2.5],"",""],["squat-sautee","4","4","","contrast",""],["walking-lunge-db","4","8 par jambe","22 kg par main","",""]]],["Conditioning","Un round : 1 min de sac ou shadow, 1 min de corde rapide, 1 min de circuit épaules",[["corde-a-sauter","1","5 min","","",""],["round-sac-corde-epaules","6","3 min","","",""],["abdos","1","10 min","","",""]]],["Huppertrophy","",[["incline-dumbell-chest","3","8",[0.83,2],"",""],["tirage-disque-dos","3","10",[0.89,2.5],"",""],["overhead-shoulders-dumbell","3","10",[0.75,2],"",""],["face-pulls","3","15","Légère","",""],["poulie-mono-triceps-en-y","3","12","","","Neoness"],["curl-poulie","3","12","","superset","Neoness"]]]],"notes":"Toutes les reps propres : + 2,5 kg la fois d’après\nSemaine 4 : moitié moins de séries","repos":{"chestzer-barre-squat":120,"souleve-de-terre-hexagonale":120},"exos":{"round-sac-corde-epaules":{"n":"Round sac, corde, épaules","g":"Boxe & explosif","t":"min","m":"total","s":[],"sp":"","p":[],"repos":60}}};
+const majDispo=()=>CV&&!S&&D.programmes[MAJ.prog]&&R().maj!==MAJ.id&&!D.programmes[MAJ.prog].j.some(j=>j.i.some(i=>MAJ.exos[i.e]));
+const majCarte=()=>majDispo()?`<section class="maj"><h2>${h(MAJ.nom)}</h2><p>Tes 4 nouvelles séances sont prêtes. Tes records et tes séances ne bougent pas.</p><div class="rg"><button class="bt" data-a="maj">Installer</button><button class="bt l" data-a="maj-non">Non merci</button></div></section>`:'';
+async function majInstalle(){
+  if(!majDispo())return;const id=MAJ.prog,av=D.programmes[id],p=copie(av),l=[['programmes',id,av],['reglages','moi',{...R(),maj:MAJ.id}]];
+  const kg=(e,c)=>{if(!Array.isArray(c))return c;const m=meilleur(e);return m?.kg?nb(Math.round(m.kg*c[0]/c[1])*c[1])+' kg':''};
+  p.j=MAJ.j.map(([n,notes,i])=>({n,b:'',notes,i:i.map(([e,s,r,c,l,sa])=>({e,s,r,c:kg(e,c),l,n:'',sa}))}));
+  p.notes=[(p.notes||'').trim(),MAJ.notes].filter(Boolean).join('\n');if(p.sem?.[2]?.am==='Conditioning')p.sem[2].am='';
+  for(const[e,x]of Object.entries(MAJ.exos)){l.push(['exos',e,null]);if(!await ecrire('exos',e,copie(x)))return}
+  for(const[e,r]of Object.entries(MAJ.repos))if(D.exos[e]){l.push(['exos',e,D.exos[e]]);if(!await ecrire('exos',e,{...copie(D.exos[e]),repos:r}))return}
+  if(!await ecrire('programmes',id,p)||!await ecrire('reglages','moi',{...R(),maj:MAJ.id}))return;
+  l[1][2]=(({maj,...r})=>r)(l[1][2]);dessiner();annulable('C’est installé',l)}
 function vAccueil(){
   if(CV&&!Object.keys(D.exos).length&&!Object.keys(D.programmes).length){vue.innerHTML='<div class="hero solo"><h1>Bienvenue</h1>'+picto('Gym')+'<p class="mut">Importe ton fichier de sauvegarde pour retrouver tes exos, tes programmes et tes records.</p><div class="rg" style="margin-top:20px"><button class="bt" data-a="restaurer">Importer mes données</button></div></div>';return}
   const pv=prevu(),j=pv&&pv.p.j[pv.k],auj=new Date();
@@ -214,7 +227,7 @@ function vAccueil(){
   const fa=seriesSemaine(),pr={};if(pv?.sem)for(const s of pv.sem)for(const k of [s.ka,s.kp])if(k>=0)for(const it of pv.p.j[k].i){const g=D.exos[it.e]?.g;pr[g]=(pr[g]||0)+nbSeries(it,pv.id,k)}
   const mu=GROUPES.slice(0,6),mx=Math.max(1,...mu.map(g=>fa[g]||0));
   H+=`<section><h2>Séries par muscle cette semaine</h2>${muscles(mu.map(g=>[g,fa[g]||0,pr[g]||0]),mx)}</section>`;
-  vue.innerHTML=H;
+  vue.innerHTML=majCarte()+H;
 }
 const muscles=(a,mx)=>`<div class="mus">${a.map(([g,f,p])=>`<div><span>${h(g)}</span><span class="ba"><i style="width:${a.some(x=>x[2])?100:0}%"></i><b style="width:${p?Math.min(100,f/p*100):f/mx*100}%"></b></span><span><strong>${f}</strong>${p?` <span class="mut">sur ${p}</span>`:''}</span></div>`).join('')}</div>`;
 function vExos(){
@@ -576,6 +589,7 @@ const A={
   's-fin':()=>{const t=S.items.filter(i=>!absent(i)).flatMap(i=>i.sets),r=t.filter(x=>!x.ok).length,n=t.filter(x=>!x.ok&&(x.kg!==''||x.r!=='')).length,p=n>1?'s':'';if(!r||!t.some(x=>x.ok))return finir();
     demander('Terminer la séance ?',n?`${n} série${p} remplie${p} mais pas cochée${p} : ${n>1?'elles ne seront pas enregistrées':'elle ne sera pas enregistrée'}.`:`Il reste ${r} série${r>1?'s':''} à faire. Seules celles que tu as cochées sont enregistrées.`,'Terminer',finir)},
   's-notes':()=>{notOuv=!notOuv;vSeance()},'s-abandon':()=>demander('Abandonner la séance ?','Les séries saisies seront perdues.','Abandonner',()=>{const o=copie(S);S=null;garder('cvsqv-seance',null);dlg.close();location.hash='accueil';toast('Séance abandonnée','Annuler',()=>{if(S)return;S=o;S.repos=0;garder('cvsqv-seance',S);location.hash='seance'})}),
+  maj:()=>majInstalle(),'maj-non':async()=>{if(await ecrire('reglages','moi',{...R(),maj:MAJ.id}))dessiner()},
   'r-m':()=>{S.repos-=15000;sr()},'r-p':()=>{S.repos+=15000;sr()},'r-x':()=>{S.repos=0;sr()}
 };
 const sv=()=>{garder('cvsqv-seance',S);vSeance()},sr=()=>{garder('cvsqv-seance',S);barre()};
